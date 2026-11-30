@@ -74,7 +74,7 @@ abstract class MarketplaceDatabase : RoomDatabase() {
                     sellerName = "ProSeller99",
                     description = "High tier account with Vandal Prime, Phantom Kuronami and 500 VP.",
                     platform = "Riot Games",
-                    isUserListing = true,
+                    isUserListing = false,
                     isSold = false
                 )
             )

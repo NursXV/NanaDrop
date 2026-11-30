@@ -27,6 +27,7 @@ class UserPreferencesRepository(private val context: Context) {
         val RATING = doublePreferencesKey("user_rating")
         val COMPLETED_DEALS_COUNT = intPreferencesKey("user_completed_deals_count")
         val IS_VERIFIED_SELLER = booleanPreferencesKey("user_is_verified_seller")
+        val ALLOW_EDIT_ALL_LISTINGS = booleanPreferencesKey("allow_edit_all_listings")
     }
 
     val hideSoldListings: Flow<Boolean> = context.dataStore.data
@@ -51,6 +52,18 @@ class UserPreferencesRepository(private val context: Context) {
         }
         .map { preferences ->
             preferences[PreferencesKeys.DARK_MODE] ?: false
+        }
+
+    val allowEditAllListings: Flow<Boolean> = context.dataStore.data
+        .catch { exception ->
+            if (exception is IOException) {
+                emit(emptyPreferences())
+            } else {
+                throw exception
+            }
+        }
+        .map { preferences ->
+            preferences[PreferencesKeys.ALLOW_EDIT_ALL_LISTINGS] ?: false
         }
 
     val userProfile: Flow<UserProfile> = context.dataStore.data
@@ -83,6 +96,12 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun setDarkMode(darkMode: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[PreferencesKeys.DARK_MODE] = darkMode
+        }
+    }
+
+    suspend fun setAllowEditAllListings(allow: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.ALLOW_EDIT_ALL_LISTINGS] = allow
         }
     }
 

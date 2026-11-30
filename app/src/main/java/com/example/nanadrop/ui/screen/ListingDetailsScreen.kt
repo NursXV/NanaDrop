@@ -7,6 +7,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -31,6 +33,7 @@ fun ListingDetailsScreen(
     val listings by marketplaceViewModel.allListings.collectAsState()
     val listing = listings.find { it.id == listingId }
     val cartItems by storeViewModel.cartItems.collectAsState()
+    val allowEditAllListings by marketplaceViewModel.allowEditAllListings.collectAsState()
 
     Scaffold(
         topBar = {
@@ -54,9 +57,12 @@ fun ListingDetailsScreen(
                 Text("Listing not found", style = MaterialTheme.typography.titleLarge)
             }
         } else {
+            val isUserOwned = marketplaceViewModel.isListingOwnedByUser(listing)
+            val canEditOrDelete = isUserOwned || allowEditAllListings
             val isSold = listing.isSold
             val isInCart = cartItems.any { it.id == "lot_${listing.id}" }
-            val addToCartEnabled = !isSold && !isInCart
+            val addToCartEnabled = !isUserOwned && !isSold && !isInCart
+            val buyNowEnabled = !isUserOwned && !isSold
 
             Column(
                 modifier = Modifier
@@ -75,7 +81,10 @@ fun ListingDetailsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Surface(
                                 color = MaterialTheme.colorScheme.secondaryContainer,
                                 shape = RoundedCornerShape(8.dp)
@@ -87,6 +96,33 @@ fun ListingDetailsScreen(
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                 )
                             }
+
+                            if (isUserOwned) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Person,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = "Your listing",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+
                             Surface(
                                 color = if (isSold) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.tertiaryContainer,
                                 shape = RoundedCornerShape(8.dp)
@@ -119,9 +155,9 @@ fun ListingDetailsScreen(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Text(
-                        text = "Seller: ${listing.sellerName}",
+                        text = if (isUserOwned) "Seller: ${listing.sellerName} (You)" else "Seller: ${listing.sellerName}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = if (isUserOwned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.Medium
                     )
 
@@ -164,58 +200,105 @@ fun ListingDetailsScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        // Add to Cart Button
-                        Button(
-                            onClick = {
-                                if (addToCartEnabled) {
-                                    storeViewModel.addListingToCart(listing)
-                                }
-                            },
-                            enabled = addToCartEnabled,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(56.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isInCart) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
-                            )
+                    if (isUserOwned) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Icon(
-                                imageVector = if (isInCart) Icons.Default.Check else Icons.Default.ShoppingCart,
-                                contentDescription = if (isInCart) "Added" else "Add to Cart",
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (isInCart) "Added" else "Add to Cart",
-                                style = MaterialTheme.typography.titleMedium
-                            )
+                            if (canEditOrDelete) {
+                                Button(
+                                    onClick = {
+                                        marketplaceViewModel.openEditDialog(listing)
+                                        onBackClick()
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(56.dp),
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary
+                                    )
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Edit,
+                                        contentDescription = "Edit Listing",
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Edit Listing",
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = {},
+                                enabled = false,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(56.dp),
+                                shape = RoundedCornerShape(16.dp)
+                            ) {
+                                Text(
+                                    text = "Your Item",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
                         }
-
-                        // Buy Now Button
-                        Button(
-                            onClick = {
-                                if (!isSold) {
-                                    marketplaceViewModel.toggleSoldStatus(listing)
-                                }
-                            },
-                            enabled = !isSold,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(56.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.tertiary
-                            )
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text(
-                                text = if (isSold) "Sold" else "Buy Now",
-                                style = MaterialTheme.typography.titleMedium
-                            )
+                            // Add to Cart Button
+                            Button(
+                                onClick = {
+                                    if (addToCartEnabled) {
+                                        storeViewModel.addListingToCart(listing)
+                                    }
+                                },
+                                enabled = addToCartEnabled,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(56.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isInCart) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = if (isInCart) Icons.Default.Check else Icons.Default.ShoppingCart,
+                                    contentDescription = if (isInCart) "Added" else "Add to Cart",
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (isInCart) "Added" else "Add to Cart",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
+
+                            // Buy Now Button
+                            Button(
+                                onClick = {
+                                    if (buyNowEnabled) {
+                                        storeViewModel.addListingToCart(listing)
+                                    }
+                                },
+                                enabled = buyNowEnabled,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(56.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.tertiary
+                                )
+                            ) {
+                                Text(
+                                    text = if (isSold) "Sold" else "Buy Now",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
                         }
                     }
                 }

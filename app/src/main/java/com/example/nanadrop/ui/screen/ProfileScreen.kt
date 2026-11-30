@@ -42,17 +42,13 @@ fun ProfileScreen(
     val walletState by walletViewModel.wallet.collectAsState()
     val isDarkMode by marketplaceViewModel.isDarkMode.collectAsState()
     val hideSold by marketplaceViewModel.hideSoldListings.collectAsState()
+    val allowEditAllListings by marketplaceViewModel.allowEditAllListings.collectAsState()
     val allListings by marketplaceViewModel.allListings.collectAsState()
     val allOrders by marketplaceViewModel.allOrders.collectAsState()
     val cartCount by storeViewModel.totalCartItemsCount.collectAsState()
 
     val userListingsCount = remember(allListings, userProfile) {
-        allListings.count { listing ->
-            listing.isUserListing ||
-                listing.sellerName == userProfile.displayName ||
-                listing.sellerName == marketplaceViewModel.currentUserName ||
-                listing.sellerName == "Alex_Gamer"
-        }
+        allListings.count { listing -> marketplaceViewModel.isListingOwnedByUser(listing) }
     }
 
     val userOrdersCount = remember(allOrders, userProfile) {

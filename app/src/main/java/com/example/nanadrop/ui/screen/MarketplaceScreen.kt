@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -44,6 +45,7 @@ fun MarketplaceScreen(
     val selectedCategory by viewModel.selectedCategory.collectAsState()
     val hideSoldListings by viewModel.hideSoldListings.collectAsState()
     val sortOption by viewModel.sortOption.collectAsState()
+    val allowEditAllListings by viewModel.allowEditAllListings.collectAsState()
     val isDialogOpen by viewModel.isDialogOpen.collectAsState()
     val editingListing by viewModel.editingListing.collectAsState()
     val userProfile by viewModel.userProfile.collectAsState()
@@ -220,8 +222,11 @@ fun MarketplaceScreen(
                         contentPadding = PaddingValues(bottom = 80.dp)
                     ) {
                         items(listings, key = { it.id }) { listing ->
+                            val isUserOwned = viewModel.isListingOwnedByUser(listing)
                             ListingCard(
                                 listing = listing,
+                                isUserOwned = isUserOwned,
+                                allowEditAllListings = allowEditAllListings,
                                 onClick = { onListingClick(listing.id) },
                                 onEditClick = { viewModel.openEditDialog(listing) },
                                 onDeleteClick = { viewModel.deleteListing(listing) },
@@ -263,6 +268,8 @@ fun MarketplaceScreen(
 @Composable
 fun ListingCard(
     listing: ListingEntity,
+    isUserOwned: Boolean,
+    allowEditAllListings: Boolean,
     onClick: () -> Unit = {},
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit,
@@ -272,6 +279,8 @@ fun ListingCard(
     isSold: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val canEditOrDelete = isUserOwned || allowEditAllListings
+
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -293,7 +302,10 @@ fun ListingCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Surface(
                         color = MaterialTheme.colorScheme.secondaryContainer,
                         shape = RoundedCornerShape(8.dp)
@@ -305,6 +317,33 @@ fun ListingCard(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
+
+                    if (isUserOwned) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Person,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = "Your listing",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+
                     if (isSold) {
                         Surface(
                             color = MaterialTheme.colorScheme.errorContainer,
@@ -351,9 +390,9 @@ fun ListingCard(
             Spacer(modifier = Modifier.height(6.dp))
 
             Text(
-                text = "Seller: ${listing.sellerName}",
+                text = if (isUserOwned) "Seller: ${listing.sellerName} (You)" else "Seller: ${listing.sellerName}",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary
+                color = if (isUserOwned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
             )
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -370,60 +409,79 @@ fun ListingCard(
                     color = if (isSold) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary
                 )
 
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    // Buy / Added Button
-                    val buyButtonEnabled = !isSold && !isInCart
-                    val buyButtonText = if (isInCart) "Added" else "Buy"
-                    val buyButtonColors = ButtonDefaults.buttonColors(
-                        containerColor = if (isInCart) MaterialTheme.colorScheme.secondaryContainer
-                        else if (!buyButtonEnabled) MaterialTheme.colorScheme.surfaceContainerHighest
-                        else MaterialTheme.colorScheme.primary,
-                        contentColor = if (isInCart) MaterialTheme.colorScheme.onSecondaryContainer
-                        else if (!buyButtonEnabled) MaterialTheme.colorScheme.onSurfaceVariant
-                        else MaterialTheme.colorScheme.onPrimary
-                    )
-
-                    Button(
-                        onClick = onBuyClick,
-                        enabled = buyButtonEnabled,
-                        colors = buyButtonColors,
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Text(
-                            text = buyButtonText,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Medium
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (isUserOwned) {
+                        OutlinedButton(
+                            onClick = {},
+                            enabled = false,
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = "Your Item",
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                    } else {
+                        // Buy / Added Button
+                        val buyButtonEnabled = !isSold && !isInCart
+                        val buyButtonText = if (isInCart) "Added" else "Buy"
+                        val buyButtonColors = ButtonDefaults.buttonColors(
+                            containerColor = if (isInCart) MaterialTheme.colorScheme.secondaryContainer
+                            else if (!buyButtonEnabled) MaterialTheme.colorScheme.surfaceContainerHighest
+                            else MaterialTheme.colorScheme.primary,
+                            contentColor = if (isInCart) MaterialTheme.colorScheme.onSecondaryContainer
+                            else if (!buyButtonEnabled) MaterialTheme.colorScheme.onSurfaceVariant
+                            else MaterialTheme.colorScheme.onPrimary
                         )
+
+                        Button(
+                            onClick = onBuyClick,
+                            enabled = buyButtonEnabled,
+                            colors = buyButtonColors,
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = buyButtonText,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
                     }
 
-                    // Toggle Sold Status
-                    IconButton(
-                        onClick = onToggleSoldClick,
-                        enabled = true
-                    ) {
-                        Icon(
-                            imageVector = if (isSold) Icons.Default.Refresh else Icons.Default.CheckCircle,
-                            contentDescription = if (isSold) "Mark Available" else "Mark Sold",
-                            tint = if (isSold) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
-                        )
-                    }
+                    if (canEditOrDelete) {
+                        // Toggle Sold Status
+                        IconButton(
+                            onClick = onToggleSoldClick,
+                            enabled = true
+                        ) {
+                            Icon(
+                                imageVector = if (isSold) Icons.Default.Refresh else Icons.Default.CheckCircle,
+                                contentDescription = if (isSold) "Mark Available" else "Mark Sold",
+                                tint = if (isSold) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+                            )
+                        }
 
-                    // Edit Button
-                    IconButton(onClick = onEditClick) {
-                        Icon(
-                            imageVector = Icons.Default.Edit,
-                            contentDescription = "Edit Listing",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
+                        // Edit Button
+                        IconButton(onClick = onEditClick) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = "Edit Listing",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
 
-                    // Delete Button
-                    IconButton(onClick = onDeleteClick) {
-                        Icon(
-                            imageVector = Icons.Default.Delete,
-                            contentDescription = "Delete Listing",
-                            tint = MaterialTheme.colorScheme.error
-                        )
+                        // Delete Button
+                        IconButton(onClick = onDeleteClick) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = "Delete Listing",
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
                     }
                 }
             }

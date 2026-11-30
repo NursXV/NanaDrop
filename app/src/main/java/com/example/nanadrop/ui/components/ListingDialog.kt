@@ -33,13 +33,15 @@ fun ListingDialog(
 ) {
     val isEditMode = editingListing != null
 
-    var title by remember { mutableStateOf(editingListing?.title ?: "") }
-    var category by remember { mutableStateOf(editingListing?.category ?: "Keys") }
-    var priceText by remember { mutableStateOf(editingListing?.price?.toString() ?: "") }
-    var sellerName by remember { mutableStateOf(editingListing?.sellerName ?: defaultSellerName) }
-    var description by remember { mutableStateOf(editingListing?.description ?: "") }
-    var platform by remember { mutableStateOf(editingListing?.platform ?: "") }
-    var isSold by remember { mutableStateOf(editingListing?.isSold ?: false) }
+    var title by remember(editingListing) { mutableStateOf(editingListing?.title ?: "") }
+    var category by remember(editingListing) { mutableStateOf(editingListing?.category ?: "Keys") }
+    var priceText by remember(editingListing) { mutableStateOf(editingListing?.price?.toString() ?: "") }
+    var sellerName by remember(editingListing, defaultSellerName) {
+        mutableStateOf(editingListing?.sellerName ?: defaultSellerName)
+    }
+    var description by remember(editingListing) { mutableStateOf(editingListing?.description ?: "") }
+    var platform by remember(editingListing) { mutableStateOf(editingListing?.platform ?: "") }
+    var isSold by remember(editingListing) { mutableStateOf(editingListing?.isSold ?: false) }
 
     var titleError by remember { mutableStateOf(false) }
     var priceError by remember { mutableStateOf(false) }
@@ -126,6 +128,11 @@ fun ListingDialog(
                     value = sellerName,
                     onValueChange = { sellerName = it },
                     label = { Text("Seller Name") },
+                    supportingText = {
+                        if (!isEditMode && sellerName == defaultSellerName) {
+                            Text("Auto-filled with your profile name")
+                        }
+                    },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )

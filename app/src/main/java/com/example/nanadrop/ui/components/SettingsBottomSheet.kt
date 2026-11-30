@@ -3,6 +3,7 @@ package com.example.nanadrop.ui.components
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
@@ -25,6 +26,7 @@ fun SettingsBottomSheet(
     val isDarkMode by viewModel.isDarkMode.collectAsState()
     val hideSold by viewModel.hideSoldListings.collectAsState()
     val onlyUserListings by viewModel.onlyUserListings.collectAsState()
+    val allowEditAllListings by viewModel.allowEditAllListings.collectAsState()
 
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
@@ -153,6 +155,42 @@ fun SettingsBottomSheet(
                         Switch(
                             checked = onlyUserListings,
                             onCheckedChange = { viewModel.toggleOnlyUserListings(it) }
+                        )
+                    }
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Column {
+                                Text(
+                                    text = "Edit All Listings (Demo Mode)",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "Allow editing and deleting any seller's listing",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Switch(
+                            checked = allowEditAllListings,
+                            onCheckedChange = { viewModel.toggleAllowEditAllListings(it) }
                         )
                     }
                 }

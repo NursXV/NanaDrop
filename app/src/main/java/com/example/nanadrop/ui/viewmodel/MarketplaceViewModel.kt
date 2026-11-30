@@ -57,6 +57,12 @@ class MarketplaceViewModel(application: Application) : AndroidViewModel(applicat
         initialValue = false
     )
 
+    val allowEditAllListings: StateFlow<Boolean> = userPreferencesRepository.allowEditAllListings.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = false
+    )
+
     val userProfile: StateFlow<UserProfile> = userPreferencesRepository.userProfile.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -154,7 +160,8 @@ class MarketplaceViewModel(application: Application) : AndroidViewModel(applicat
             _selectedCategory,
             hideSoldListings,
             _onlyUserListings,
-            _sortOption
+            _sortOption,
+            userProfile
         ) { flowArray ->
             @Suppress("UNCHECKED_CAST")
             val listings = flowArray[0] as List<ListingEntity>
@@ -163,6 +170,7 @@ class MarketplaceViewModel(application: Application) : AndroidViewModel(applicat
             val hideSold = flowArray[3] as Boolean
             val userOnly = flowArray[4] as Boolean
             val sort = flowArray[5] as String
+            val profile = flowArray[6] as UserProfile
 
             val filtered = listings.filter { listing ->
                 val matchesQuery = listing.title.contains(query, ignoreCase = true) ||
@@ -170,7 +178,8 @@ class MarketplaceViewModel(application: Application) : AndroidViewModel(applicat
                         listing.sellerName.contains(query, ignoreCase = true)
                 val matchesCategory = category == "All" || listing.category.equals(category, ignoreCase = true)
                 val matchesSoldFilter = !hideSold || !listing.isSold
-                val matchesUserOnly = !userOnly || listing.isUserListing
+                val isOwned = isListingOwnedByUserWithProfile(listing, profile)
+                val matchesUserOnly = !userOnly || isOwned
                 matchesQuery && matchesCategory && matchesSoldFilter && matchesUserOnly
             }
 
@@ -212,6 +221,32 @@ class MarketplaceViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch(Dispatchers.IO) {
             userPreferencesRepository.setDarkMode(darkMode)
         }
+    }
+
+    fun toggleAllowEditAllListings(enabled: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            userPreferencesRepository.setAllowEditAllListings(enabled)
+        }
+    }
+
+    fun isListingOwnedByUser(listing: ListingEntity): Boolean {
+        return isListingOwnedByUserWithProfile(listing, userProfile.value)
+    }
+
+    private fun isListingOwnedByUserWithProfile(listing: ListingEntity, profile: UserProfile): Boolean {
+        val currentName = profile.displayName.trim()
+        val seller = listing.sellerName.trim()
+
+        if (seller.equals("SonyDigital", ignoreCase = true) || seller.equals("ProSeller99", ignoreCase = true)) {
+            return false
+        }
+
+        return listing.isUserListing ||
+            seller.equals(currentName, ignoreCase = true) ||
+            seller.equals("Alex River", ignoreCase = true) ||
+            seller.equals("Alex_Gamer", ignoreCase = true) ||
+            seller.equals(currentUserName, ignoreCase = true) ||
+            seller.equals("User", ignoreCase = true)
     }
 
     fun updateDisplayName(displayName: String) {
@@ -258,7 +293,12 @@ class MarketplaceViewModel(application: Application) : AndroidViewModel(applicat
         isUserListing: Boolean = true,
         isSold: Boolean = false
     ) {
-        val effectiveSellerName = sellerName.ifBlank { userProfile.value.displayName.ifBlank { currentUserName } }
+        val currentName = userProfile.value.displayName.ifBlank { currentUserName }
+        val effectiveSellerName = sellerName.ifBlank { currentName }
+        val isOwner = isUserListing ||
+            effectiveSellerName.equals(currentName, ignoreCase = true) ||
+            effectiveSellerName.equals("Alex River", ignoreCase = true) ||
+            effectiveSellerName.equals("Alex_Gamer", ignoreCase = true)
         viewModelScope.launch {
             if (id == 0L) {
                 val newListing = ListingEntity(
@@ -268,7 +308,7 @@ class MarketplaceViewModel(application: Application) : AndroidViewModel(applicat
                     sellerName = effectiveSellerName,
                     description = description,
                     platform = platform,
-                    isUserListing = isUserListing,
+                    isUserListing = isOwner,
                     isSold = isSold
                 )
                 repository.insertListing(newListing)
@@ -281,7 +321,7 @@ class MarketplaceViewModel(application: Application) : AndroidViewModel(applicat
                     sellerName = effectiveSellerName,
                     description = description,
                     platform = platform,
-                    isUserListing = isUserListing,
+                    isUserListing = isOwner,
                     isSold = isSold
                 )
                 repository.updateListing(updatedListing)
