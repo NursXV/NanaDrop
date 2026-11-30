@@ -19,6 +19,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import android.net.Uri
+import com.example.nanadrop.data.storage.ExportedListing
+import com.example.nanadrop.data.storage.ListingsFileStorage
 
 class MarketplaceViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -31,6 +34,7 @@ class MarketplaceViewModel(application: Application) : AndroidViewModel(applicat
             throw IllegalArgumentException("Unknown ViewModel class")
         }
     }
+
 
     private val repository: LocalMarketplaceRepository
     private val walletRepository: WalletRepository
@@ -57,11 +61,12 @@ class MarketplaceViewModel(application: Application) : AndroidViewModel(applicat
         initialValue = false
     )
 
-    val allowEditAllListings: StateFlow<Boolean> = userPreferencesRepository.allowEditAllListings.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = false
-    )
+    val allowEditAllListings: StateFlow<Boolean> =
+        userPreferencesRepository.allowEditAllListings.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = false
+        )
 
     val userProfile: StateFlow<UserProfile> = userPreferencesRepository.userProfile.stateIn(
         scope = viewModelScope,
@@ -176,7 +181,8 @@ class MarketplaceViewModel(application: Application) : AndroidViewModel(applicat
                 val matchesQuery = listing.title.contains(query, ignoreCase = true) ||
                         listing.description.contains(query, ignoreCase = true) ||
                         listing.sellerName.contains(query, ignoreCase = true)
-                val matchesCategory = category == "All" || listing.category.equals(category, ignoreCase = true)
+                val matchesCategory =
+                    category == "All" || listing.category.equals(category, ignoreCase = true)
                 val matchesSoldFilter = !hideSold || !listing.isSold
                 val isOwned = isListingOwnedByUserWithProfile(listing, profile)
                 val matchesUserOnly = !userOnly || isOwned
@@ -233,20 +239,27 @@ class MarketplaceViewModel(application: Application) : AndroidViewModel(applicat
         return isListingOwnedByUserWithProfile(listing, userProfile.value)
     }
 
-    private fun isListingOwnedByUserWithProfile(listing: ListingEntity, profile: UserProfile): Boolean {
+    private fun isListingOwnedByUserWithProfile(
+        listing: ListingEntity,
+        profile: UserProfile
+    ): Boolean {
         val currentName = profile.displayName.trim()
         val seller = listing.sellerName.trim()
 
-        if (seller.equals("SonyDigital", ignoreCase = true) || seller.equals("ProSeller99", ignoreCase = true)) {
+        if (seller.equals("SonyDigital", ignoreCase = true) || seller.equals(
+                "ProSeller99",
+                ignoreCase = true
+            )
+        ) {
             return false
         }
 
         return listing.isUserListing ||
-            seller.equals(currentName, ignoreCase = true) ||
-            seller.equals("Alex River", ignoreCase = true) ||
-            seller.equals("Alex_Gamer", ignoreCase = true) ||
-            seller.equals(currentUserName, ignoreCase = true) ||
-            seller.equals("User", ignoreCase = true)
+                seller.equals(currentName, ignoreCase = true) ||
+                seller.equals("Alex River", ignoreCase = true) ||
+                seller.equals("Alex_Gamer", ignoreCase = true) ||
+                seller.equals(currentUserName, ignoreCase = true) ||
+                seller.equals("User", ignoreCase = true)
     }
 
     fun updateDisplayName(displayName: String) {
@@ -296,9 +309,9 @@ class MarketplaceViewModel(application: Application) : AndroidViewModel(applicat
         val currentName = userProfile.value.displayName.ifBlank { currentUserName }
         val effectiveSellerName = sellerName.ifBlank { currentName }
         val isOwner = isUserListing ||
-            effectiveSellerName.equals(currentName, ignoreCase = true) ||
-            effectiveSellerName.equals("Alex River", ignoreCase = true) ||
-            effectiveSellerName.equals("Alex_Gamer", ignoreCase = true)
+                effectiveSellerName.equals(currentName, ignoreCase = true) ||
+                effectiveSellerName.equals("Alex River", ignoreCase = true) ||
+                effectiveSellerName.equals("Alex_Gamer", ignoreCase = true)
         viewModelScope.launch {
             if (id == 0L) {
                 val newListing = ListingEntity(
@@ -337,6 +350,85 @@ class MarketplaceViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    private val _fileStatusMessage = MutableStateFlow<String?>(null)
+    val fileStatusMessage: StateFlow<String?> = _fileStatusMessage.asStateFlow()
+
+    fun clearFileStatusMessage() {
+        _fileStatusMessage.value = null
+    }
+
+    fun exportListingsToUri(storage: ListingsFileStorage, uri: Uri) {
+        viewModelScope.launch {
+            val currentItems = allListings.value.map { listing ->
+                ExportedListing(
+                    id = listing.id.toInt(),
+                    title = listing.title,
+                    category = listing.category,
+                    platform = listing.platform,
+                    price = listing.price,
+                    sellerName = listing.sellerName,
+                    description = listing.description,
+                    isSold = listing.isSold
+                )
+            }
+
+            storage.writeListingsJson(uri, currentItems)
+                .onSuccess { count ->
+                    _fileStatusMessage.value = "Exported $count listings to JSON"
+                }
+                .onFailure { error ->
+                    _fileStatusMessage.value =
+                        "Export failed: ${error.localizedMessage ?: "Unknown error"}"
+                }
+        }
+    }
+
+    fun importListingsFromUri(storage: ListingsFileStorage, uri: Uri) {
+        viewModelScope.launch {
+            storage.readListingsJson(uri)
+                .onSuccess { importedItems ->
+                    val currentName = userProfile.value.displayName.ifBlank { currentUserName }
+                    val existingItems = allListings.value
+                    var addedCount = 0
+
+                    withContext(Dispatchers.IO) {
+                        importedItems.forEach { item ->
+                            val seller = item.sellerName.ifBlank { currentName }
+                            val alreadyExists = existingItems.any { existing ->
+                                existing.title.equals(item.title, ignoreCase = true) &&
+                                        existing.sellerName.equals(seller, ignoreCase = true) &&
+                                        existing.price == item.price
+                            }
+                            if (!alreadyExists) {
+                                val isOwner = seller.equals(currentName, ignoreCase = true) ||
+                                        seller.equals("Alex River", ignoreCase = true) ||
+                                        seller.equals("Alex_Gamer", ignoreCase = true)
+                                repository.insertListing(
+                                    ListingEntity(
+                                        title = item.title,
+                                        category = item.category,
+                                        price = item.price,
+                                        sellerName = seller,
+                                        description = item.description,
+                                        platform = item.platform,
+                                        isUserListing = isOwner,
+                                        isSold = item.isSold
+                                    )
+                                )
+                                addedCount++
+                            }
+                        }
+                    }
+                    _fileStatusMessage.value =
+                        "Imported $addedCount new listing(s) (${importedItems.size} in file)"
+                }
+                .onFailure { error ->
+                    _fileStatusMessage.value =
+                        "Import failed: ${error.localizedMessage ?: "Invalid JSON"}"
+                }
+        }
+    }
+
     fun deleteListing(listing: ListingEntity) {
         viewModelScope.launch {
             repository.deleteListing(listing)
@@ -368,7 +460,7 @@ class MarketplaceViewModel(application: Application) : AndroidViewModel(applicat
             if (!frozen) {
                 val available = walletRepository.wallet().availableBalance
                 val message = "Insufficient balance: ${totalAmount.asCurrency()} needed, " +
-                    "${available.asCurrency()} available."
+                        "${available.asCurrency()} available."
                 withContext(Dispatchers.Main) { onComplete(false, message) }
                 return@launch
             }
@@ -414,7 +506,7 @@ class MarketplaceViewModel(application: Application) : AndroidViewModel(applicat
             }
 
             val message = "${totalAmount.asCurrency()} held in escrow for " +
-                "${newOrders.size} order(s)."
+                    "${newOrders.size} order(s)."
             withContext(Dispatchers.Main) { onComplete(true, message) }
         }
     }
@@ -428,15 +520,18 @@ class MarketplaceViewModel(application: Application) : AndroidViewModel(applicat
      */
     fun updateOrderStatus(order: OrderEntity, newStatus: String, deliveryCode: String = "") {
         viewModelScope.launch(Dispatchers.IO) {
-            val updatedDelivery = if (deliveryCode.isNotBlank()) deliveryCode else order.deliveryInfo
+            val updatedDelivery =
+                if (deliveryCode.isNotBlank()) deliveryCode else order.deliveryInfo
 
             if (order.status != OrderEntity.STATUS_COMPLETED && newStatus == OrderEntity.STATUS_COMPLETED) {
                 userPreferencesRepository.incrementCompletedDeals()
             }
 
             val currentName = userProfile.value.displayName
-            val isUserSeller = order.sellerName == currentName || order.sellerName == currentUserName || order.sellerName == "Alex_Gamer"
-            val isUserBuyer = order.buyerName == currentName || order.buyerName == currentUserName || order.buyerName == "User"
+            val isUserSeller =
+                order.sellerName == currentName || order.sellerName == currentUserName || order.sellerName == "Alex_Gamer"
+            val isUserBuyer =
+                order.buyerName == currentName || order.buyerName == currentUserName || order.buyerName == "User"
 
             when (newStatus) {
                 OrderEntity.STATUS_COMPLETED -> if (isUserSeller) {

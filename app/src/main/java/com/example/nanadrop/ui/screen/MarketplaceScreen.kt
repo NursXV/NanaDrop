@@ -31,6 +31,16 @@ import com.example.nanadrop.ui.components.CategoryChip
 import com.example.nanadrop.ui.components.ListingDialog
 import com.example.nanadrop.ui.viewmodel.MarketplaceViewModel
 import com.example.nanadrop.ui.viewmodel.StoreViewModel
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import com.example.nanadrop.data.storage.ListingsFileStorage
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,6 +66,33 @@ fun MarketplaceScreen(
 
     val categories = listOf("All", "Keys", "Accounts", "Subscriptions", "Hardware", "Other")
     val sortOptions = listOf("Newest", "Price: Low to High", "Price: High to Low")
+
+    val context = LocalContext.current
+    val fileStorage = remember(context) { ListingsFileStorage(context.contentResolver) }
+    val fileMessage by viewModel.fileStatusMessage.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            viewModel.exportListingsToUri(fileStorage, uri)
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            viewModel.importListingsFromUri(fileStorage, uri)
+        }
+    }
+
+    LaunchedEffect(fileMessage) {
+        val msg = fileMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(msg)
+        viewModel.clearFileStatusMessage()
+    }
 
     Scaffold(
         topBar = {
@@ -118,6 +155,25 @@ fun MarketplaceScreen(
                     shape = RoundedCornerShape(16.dp),
                     singleLine = true
                 )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { exportLauncher.launch("nanadrop_listings.json") },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Export JSON")
+                    }
+                    OutlinedButton(
+                        onClick = { importLauncher.launch(arrayOf("application/json")) },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Import JSON")
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(12.dp))
 
