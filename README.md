@@ -1,16 +1,30 @@
-# NanaDrop - Digital Store App
+# NanaDrop
 
-# Description
-**NanaDrop** is a modern Android application built for purchasing digital goods, game keys, software accounts, and subscriptions. The app provides a clean, user-friendly interface for browsing digital products, filtering by categories, managing a shopping cart, viewing detailed product specifications, and managing marketplace listings with persistent offline storage and REST API connectivity.
+**NanaDrop** is an Android digital marketplace application for browsing, filtering, and trading game keys, gaming accounts, and subscriptions, built with **Kotlin**, **Jetpack Compose**, and **MVVM**.
 
-# Group Members
-* CEO (крутой сео): Zhuma Nursultan (Best Dev in Company крч)
+## Main Features
 
-# Main Features
-- **Marketplace listings with Room local persistence:** Create, Read, Update, Delete, sold status
-- **Cart integration from Marketplace:** "Buy" / "Added" state, cart badge counter, CartScreen
-- **ListingDetailsScreen:** listingId navigation argument, back navigation, Add to Cart, and Buy Now
-- **Search and filtering:** Search, category filtering, Hide Sold, My Listings Only filter, active listings counter, and sorting (Newest, Price: Low to High, Price: High to Low)
-- **Top bar menu & preferences persistence via DataStore:** Top bar three-line menu, Dark Theme, Hide Sold
-- **External REST API integration:** Integration using Retrofit, Coroutines, StateFlow, Coil, Loading/Success/Error/Empty states, and Retry
-- **Modern Architecture:** Built using the **MVVM** (Model-View-ViewModel) architectural pattern, **Jetpack Compose** for UI, and **Navigation Compose** with safe argument passing.
+- **Marketplace & Catalog:** Browse listings, search in real time, filter by category (`Keys`, `Accounts`, `Subscriptions`) or hide sold items, sort listings, and create, edit, or delete your own listings.
+- **Listing Details & Navigation:** View detailed product information and navigate between screens using `Navigation Compose` with argument passing and back-stack handling.
+- **Shopping Cart & Escrow Orders:** Add digital goods to the shopping cart, checkout into escrow, and manage purchases and sales (`Dispute`, `Cancel`, `Confirm`).
+- **Wallet & Profile:** Track available and frozen escrow balances, view transaction history (`FREEZE` / `RELEASE`), and manage user profile and theme preferences.
+- **REST API Integration:** Fetch remote data using `Retrofit`, `Kotlin Coroutines`, and `StateFlow` with `Loading`, `Success`, `Error` (`Retry`), and `Empty` UI states.
+- **Local Persistence & Preferences:** Store listings, orders, and wallet data locally in `Room` and persist user preferences in `Preferences DataStore` across app restarts.
+- **JSON Export & Import (File Storage):** Export listings to a `.json` file and import listings back with duplicate checking and `Snackbar` status messages.
+
+## Tech Stack
+
+- **Language:** Kotlin
+- **UI:** Jetpack Compose, Material 3
+- **Architecture:** MVVM (`ViewModel`, `StateFlow` / `Flow`, Repository)
+- **Local Storage:** Room Database, Preferences DataStore
+- **Networking:** Retrofit, Kotlin Coroutines
+- **File Storage:** `ActivityResultContracts`, `ContentResolver` (`Dispatchers.IO`)
+
+## Screenshots
+
+![NanaDrop App Showcase](screenshots/showcase.png)
+
+## Team & Contribution
+
+- **Zhuma Nursultan (NursX):** App architecture (MVVM), Jetpack Compose UI screens, Navigation Compose, Room & DataStore persistence, Retrofit API integration, and JSON export/import feature.

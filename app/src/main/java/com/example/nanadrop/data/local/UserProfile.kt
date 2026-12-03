@@ -10,8 +10,8 @@ package com.example.nanadrop.data.local
  * @property isVerifiedSeller Whether the user is a verified seller.
  */
 data class UserProfile(
-    val displayName: String = "Alex River",
-    val bio: String = "Gamer & digital item collector on NanaDrop. Fast delivery guaranteed!",
+    val displayName: String = "NursX",
+    val bio: String = "Verified Kazakh seller on NanaDrop. Fast delivery!",
     val rating: Double = 4.9,
     val completedDealsCount: Int = 24,
     val isVerifiedSeller: Boolean = true
